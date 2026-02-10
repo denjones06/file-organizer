@@ -51,7 +51,7 @@ def analyze_image_with_claude(image_path: str, api_key: str) -> tuple:
                 "role": "user",
                 "content": [
                     {"type": "image", "source": {"type": "base64", "media_type": media_type, "data": image_data}},
-                    {"type": "text", "text": "Analiza esta imagen. Responde SOLO: DESCRIPCION: (3 palabras) | CATEGORIA: xxx | RAZON: (por que va en esa carpeta, 5 palabras max). Categorias: Auto, Memes, Capturas, Fotos, Recibos, Documentos, Trabajo, Arte, Comida, Viajes, Mascotas, Screenshots, Otros."}
+                    {"type": "text", "text": "Analiza esta imagen. Responde SOLO: DESCRIPCION: (3 palabras) | CATEGORIA: xxx | RAZON: (5 palabras max). REGLA IMPORTANTE: Clasifica por el TEMA principal, NO por el tipo de documento. Ejemplos: licencia de conducir, titulo de auto, seguro vehicular, fotos de autos/motos = Auto. Factura de restaurante, foto de comida = Comida. Pasaporte, boarding pass = Viajes. Categorias: Auto, Memes, Capturas, Fotos, Recibos, Documentos, Trabajo, Arte, Comida, Viajes, Mascotas, Screenshots, Otros."}
                 ],
             }],
         )
@@ -129,40 +129,18 @@ if st.session_state.get('scanning'):
         st.session_state.folder_clean = True
         st.rerun()
     else:
-        progress_bar = st.progress(0, text="Clasificando archivos...")
-        image_extensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']
+        progress_bar = st.progress(0, text="Escaneando archivos...")
         classifications = []
-        ai_descriptions = {}
 
         for i, file_info in enumerate(files):
-            progress_bar.progress((i + 1) / len(files), text=f"Procesando {file_info.name}...")
-
-            # Si es imagen y hay API key, analizar con IA PRIMERO y usar su categoría
-            if st.session_state.api_key and file_info.extension.lower() in image_extensions:
-                desc, cat, razon = analyze_image_with_claude(str(file_info.path), st.session_state.api_key)
-                ai_descriptions[file_info.name] = {"desc": desc, "razon": razon}
-                # Crear clasificación directamente con la categoría de IA
-                from organizer import ClassificationResult
-                full_dest = organizer.downloads_path / cat
-                result = ClassificationResult(
-                    file_info=file_info,
-                    destination_folder=cat,
-                    subfolder="",
-                    confidence=1.0,
-                    confidence_level="IA",
-                    matched_rule="Análisis IA",
-                    reasons=[f"Clasificado por IA: {desc}"],
-                    full_destination=full_dest,
-                )
-            else:
-                # Para otros archivos, usar clasificación por reglas
-                result = organizer.classify_file(file_info)
-
+            progress_bar.progress((i + 1) / len(files), text=f"Escaneando {file_info.name}...")
+            # Clasificación rápida por reglas (IA se hace después, una por una)
+            result = organizer.classify_file(file_info)
             classifications.append(result)
 
         st.session_state.organizer = organizer
         st.session_state.classifications = classifications
-        st.session_state.ai_descriptions = ai_descriptions
+        st.session_state.ai_descriptions = {}
         st.session_state.index = 0
         st.session_state.scanned = True
         st.session_state.scanning = False
@@ -189,6 +167,18 @@ elif st.session_state.scanned and st.session_state.classifications:
         p = organizer.get_file_preview(c)
         image_extensions = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.bmp']
         is_image = c.file_info.extension.lower() in image_extensions
+
+        # Analizar imagen con IA si aún no se ha hecho
+        if is_image and st.session_state.api_key and c.file_info.name not in st.session_state.ai_descriptions:
+            with st.spinner("Analizando imagen con IA..."):
+                desc, cat, razon = analyze_image_with_claude(str(c.file_info.path), st.session_state.api_key)
+                st.session_state.ai_descriptions[c.file_info.name] = {"desc": desc, "razon": razon}
+                # Actualizar clasificación con resultado de IA
+                c.destination_folder = cat
+                c.subfolder = ""
+                c.full_destination = organizer.downloads_path / cat
+                c.confidence_level = "IA"
+                c.matched_rule = "Análisis IA"
 
         # Barra de progreso
         st.progress(current / total, text=f"Archivo {current + 1} de {total}")
@@ -218,7 +208,7 @@ elif st.session_state.scanned and st.session_state.classifications:
                 else:
                     st.caption(f"{desc} → {razon}" if razon else desc)
             dest = c.destination_folder + (f"/{c.subfolder}" if c.subfolder else "")
-            st.markdown(f"Destino: `{dest}` | {p['size']} | {p['modified']}")
+            st.markdown(f"<p style='font-size: 1.3em; margin: 0.5em 0;'>Destino: <span style='background-color: #4CAF50; color: white; padding: 4px 12px; border-radius: 6px; font-weight: bold;'>{dest}</span></p>", unsafe_allow_html=True)
 
             folders = organizer.get_available_folders()
             col_dest, col_sub = st.columns(2)

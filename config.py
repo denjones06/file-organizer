@@ -23,6 +23,17 @@ BASE_FOLDERS = [
     "Finanzas_y_tramites",
     "Viajes",
     "Otros",
+    # Categorías para análisis de imágenes con IA
+    "Auto",
+    "Memes",
+    "Capturas",
+    "Fotos",
+    "Recibos",
+    "Documentos",
+    "Arte",
+    "Comida",
+    "Mascotas",
+    "Screenshots",
 ]
 
 # =============================================================================
