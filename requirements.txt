@@ -1,0 +1,13 @@
+# Downloads Organizer - Dependencias
+# ===================================
+
+# Extracción de texto de PDFs (elegir uno)
+pypdf>=3.0.0
+
+# OCR para imágenes (opcional - requiere tesseract instalado)
+pytesseract>=0.3.10
+Pillow>=10.0.0
+
+# Nota: tkinter viene incluido con Python en macOS
+# Si tienes problemas con tkinter, reinstala Python con:
+#   brew reinstall python-tk@3.11
